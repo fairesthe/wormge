@@ -342,27 +342,33 @@ function merge_input_tokens(a, b) {
   return [...out]
 }
 
-// prefer answers that visibly reuse both sides (compounds, blends) over generic tropes
+const MERGE_STYLES = [
+  'mash pieces of both inputs into a compound word or short phrase',
+  'name a vivid situation, mood, or state that fits both',
+  'name a concrete thing formed when they react or stick together',
+  'name the bigger thing you get when you pile or multiply them'
+]
+
+function merge_style_hint(a, b) {
+  let h = 0
+  const s = `${a}|${b}`
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0
+  return MERGE_STYLES[h % MERGE_STYLES.length]
+}
+
+function merge_links_inputs(a, b, word) {
+  if (!word) return false
+  const lw = word.toLowerCase()
+  if (lw.split(/\s+/).filter(Boolean).length >= 2) return true
+  const toks = merge_input_tokens(a, b).filter((t) => t.length >= 3)
+  return toks.some((t) => lw.includes(t))
+}
+
 function score_merge_candidate(a, b, { word, why }) {
   if (!word) return -1000
-  const la = a.toLowerCase()
-  const lb = b.toLowerCase()
   const lw = word.toLowerCase()
-  if (lw === la || lw === lb) return -1000
-
-  const toks = merge_input_tokens(a, b)
-  let hits = 0
-  let score = 0
-  for (const t of toks) {
-    if (t.length < 3) continue
-    if (lw.includes(t)) {
-      hits++
-      score += 10 + Math.min(t.length, 8)
-    }
-  }
-  if (lw.split(/\s+/).length >= 2) score += 6
-  if (hits >= 2) score += 14
-  else if (hits === 1) score += 4
+  if (lw === a.toLowerCase() || lw === b.toLowerCase()) return -1000
+  let score = merge_links_inputs(a, b, word) ? 20 : 0
   if (why && why.length >= 6) score += 1
   return score
 }
@@ -370,7 +376,7 @@ function score_merge_candidate(a, b, { word, why }) {
 export async function run_local_word(a, b, op = 'add', skip_cache = false) {
   const cfg = await load_config()
   const pair = op === 'sub' ? `${a}-${b}` : [a, b].sort().join('+')
-  const cache_key = `word::v2::${cfg.active_model}::${op}::${pair}`
+  const cache_key = `word::v3::${cfg.active_model}::${op}::${pair}`
   const t0 = performance.now()
 
   if (!skip_cache && local_cache[cache_key]) {
@@ -397,47 +403,39 @@ export async function run_local_word(a, b, op = 'add', skip_cache = false) {
       }
       await start_workers()
     }
-    const word_temp = Number(cfg.word_temperature ?? 0.88)
-    const word_top_p = Number(cfg.word_top_p ?? 0.92)
-    const word_samples = Math.max(1, Math.min(5, Number(cfg.word_samples ?? 3)))
+    const word_temp = Number(cfg.word_temperature ?? 0.98)
+    const word_top_p = Number(cfg.word_top_p ?? 0.88)
+    const word_samples = Math.max(1, Math.min(4, Number(cfg.word_samples ?? 1)))
+    const style_hint = merge_style_hint(a, b)
 
     const ask_llama = async (temp, seed, extra_rule = '') => {
       const prompt = op === 'sub'
-        ? `In a word-discovery game, what remains if you take "${b}" away from "${a}"? Write a short reason in "why" (3-8 words), then the leftover concept in "word" (1-2 words, lowercase, not "${a}", "${b}", or a synonym of them), plus hex "color".${extra_rule}
-Examples:
-"steam" - "fire" -> {"why":"vapor cools back to liquid","word":"water","color":"#3b82f6"}
-"snowman" - "snow" -> {"why":"carrot nose without the snow","word":"carrot","color":"#ea580c"}
-"ocean" - "water" -> {"why":"dry seabed after draining","word":"trench","color":"#475569"}
-"brick" - "fire" -> {"why":"clay before the kiln","word":"clay","color":"#b45309"}
-
-Now solve:
-"${a}" - "${b}" ->`
-        : `In a word-discovery game, combine "${a}" and "${b}" into one new discovery players would enjoy. Valid styles: react into a new substance, mash into a compound word, scale up a collection, or a mood or state someone would be in. Write "why" (3-8 words), then "word" (1-2 words, lowercase, not "${a}", "${b}", or a synonym of either), plus hex "color".${extra_rule}
-Examples:
-"water" + "fire" -> {"why":"heat turns liquid to vapor","word":"steam","color":"#cbd5e1"}
-"paper" + "clip" -> {"why":"bent metal holds sheets","word":"paperclip","color":"#94a3b8"}
-"tree" + "tree" -> {"why":"many trunks become one woods","word":"forest","color":"#15803d"}
-"person" + "pizza" -> {"why":"too many slices in one belly","word":"full","color":"#f97316"}
-
-Now solve:
-"${a}" + "${b}" ->`
+        ? `Discovery game: remove "${b}" from "${a}". JSON with "why" (3-7 words), "word" (1-2 words, not a synonym of inputs), "color" (hex).${extra_rule}
+"steam"-"fire"->{"why":"vapor cools to liquid","word":"water","color":"#3b82f6"}
+"ocean"-"water"->{"why":"drained deep empty floor","word":"trench","color":"#475569"}
+"${a}"-"${b}"->`
+        : `Discovery game: merge "${a}" + "${b}". ${style_hint}. "word" must feel specific and fun, not a bland category noun. JSON: "why" (3-7 words), "word" (1-2 words), "color" (hex).${extra_rule}
+"paper"+"clip"->{"why":"metal bends to grip sheets","word":"paperclip","color":"#94a3b8"}
+"tree"+"tree"->{"why":"crowd of trunks becomes woods","word":"forest","color":"#15803d"}
+"${a}"+"${b}"->`
 
       const res = await fetch(`http://${llama_host}:${cfg.llama_port}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           messages: [
             {
               role: 'system',
-              content: 'You are a playful word-combination engine for a discovery game. Reply ONLY with compact JSON {"why":"...","word":"...","color":"#rrggbb"}. The result must be a new concept, never just a synonym of an input. No markdown.'
+              content: 'Word-discovery game engine. Output only JSON {"why":"...","word":"...","color":"#rrggbb"}. New concept each time, not a synonym of either input.'
             },
             { role: 'user', content: prompt }
           ],
           temperature: temp,
           top_p: word_top_p,
+          presence_penalty: Number(cfg.word_presence_penalty ?? 0.35),
           seed,
-          max_tokens: 72
+          max_tokens: 56
         })
       })
 
@@ -461,8 +459,17 @@ Now solve:
     let picked = candidates.reduce((best, cur) =>
       score_merge_candidate(a, b, cur) > score_merge_candidate(a, b, best) ? cur : best
     )
-    if (picked.word === a || picked.word === b) {
-      picked = await ask_llama(word_temp + 0.1, 424242, `\nYour "word" must be new, not "${a}" or "${b}".`)
+
+    const needs_retry =
+      picked.word === a ||
+      picked.word === b ||
+      (op === 'add' && !merge_links_inputs(a, b, picked.word))
+    if (needs_retry) {
+      picked = await ask_llama(
+        Math.min(1.15, word_temp + 0.12),
+        424242,
+        '\nTie "word" to both inputs (pieces in the name, compound, or vivid state).'
+      )
     }
 
     const { why, word, color, tok_s } = picked
