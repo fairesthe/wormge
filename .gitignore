@@ -1,0 +1,8 @@
+.env
+node_modules/
+local/bin/
+local/models/
+local/cache/
+local/venv/
+local/__pycache__/
+local/bench-log.jsonl

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>wormge - local gpu/cpu playground</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .cfg-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .pair-form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .pair-form input[type="text"] {
+      flex: 1;
+      min-width: 120px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 1rem;
+      outline: none;
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .result-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 16px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .result-word {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--mint);
+    }
+    .sprite-box {
+      width: 96px;
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: repeating-conic-gradient(#171d2b 0% 25%, #111622 0% 50%) 50% / 16px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .sprite-box img {
+      width: 80px;
+      height: 80px;
+      image-rendering: pixelated;
+    }
+    .log-table-wrap {
+      overflow-x: auto;
+      margin-top: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo-dot"></span>
+        <h1>local ai playground</h1>
+        <span class="badge">3050 ti / 1650</span>
+      </div>
+      <div class="controls">
+        <span class="pill">wormge</span>
+      </div>
+    </header>
+
+    <section class="status-strip">
+      <span id="llama-pill" class="pill">llama-server: checking...</span>
+      <span id="icon-pill" class="pill">pixelsprite: checking...</span>
+      <span id="timing-pill" class="pill">word: -- | icon: --</span>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px;">
+      <div class="cfg-row">
+        <label class="ctrl">
+          <span>llm model</span>
+          <select id="model-select"></select>
+        </label>
+        <button id="dl-model-btn" type="button" class="btn-ghost">download model</button>
+        <button id="dl-ps-btn" type="button" class="btn-ghost">download pixelsprite</button>
+      </div>
+
+      <div class="cfg-row">
+        <label class="ctrl">
+          <span>slots (-np)</span>
+          <select id="np-select">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="4" selected>4</option>
+            <option value="6">6</option>
+            <option value="8">8</option>
+          </select>
+        </label>
+        <label class="ctrl">
+          <span>llm device</span>
+          <select id="ngl-select">
+            <option value="99" selected>gpu (cuda)</option>
+            <option value="0">cpu only</option>
+          </select>
+        </label>
+        <label class="ctrl">
+          <span>icon device</span>
+          <select id="icon-dev-select">
+            <option value="cuda" selected>gpu (cuda)</option>
+            <option value="cpu">cpu</option>
+          </select>
+        </label>
+        <label class="ctrl">
+          <span>icon size</span>
+          <select id="icon-size-select">
+            <option value="16" selected>16x16</option>
+            <option value="24">24x24</option>
+            <option value="32">32x32</option>
+          </select>
+        </label>
+        <label class="ctrl" style="color:var(--text);">
+          <input id="fast-icon" type="checkbox" />
+          <span>fast icon (no cfg)</span>
+        </label>
+        <button id="start-btn" type="button" class="btn-primary">start / apply</button>
+      </div>
+      <div id="setup-msg" class="feedback-line" style="margin-top:4px;"></div>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px;">
+      <form id="add-form" class="pair-form" autocomplete="off">
+        <input id="add-a" type="text" value="fire" placeholder="word a" />
+        <span class="plus-sign">+</span>
+        <input id="add-b" type="text" value="water" placeholder="word b" />
+        <button id="add-btn" type="submit" class="btn-primary">merge</button>
+        <button id="add-reroll-btn" type="button" class="btn-ghost">re-roll</button>
+      </form>
+      <div class="presets">
+        <button type="button" class="btn-ghost preset-btn" data-op="add" data-a="fire" data-b="water">fire + water</button>
+        <button type="button" class="btn-ghost preset-btn" data-op="add" data-a="mud" data-b="sand">mud + sand</button>
+        <button type="button" class="btn-ghost preset-btn" data-op="add" data-a="robot" data-b="brain">robot + brain</button>
+        <button type="button" class="btn-ghost preset-btn" data-op="add" data-a="dragon" data-b="ocean">dragon + ocean</button>
+      </div>
+
+      <form id="sub-form" class="pair-form" autocomplete="off">
+        <input id="sub-a" type="text" value="cyborg" placeholder="word a" />
+        <span class="plus-sign">-</span>
+        <input id="sub-b" type="text" value="robot" placeholder="word b" />
+        <button id="sub-btn" type="submit" class="btn-primary">subtract</button>
+        <button id="sub-reroll-btn" type="button" class="btn-ghost">re-roll</button>
+      </form>
+      <div class="presets">
+        <button type="button" class="btn-ghost preset-btn" data-op="sub" data-a="cyborg" data-b="robot">cyborg - robot</button>
+        <button type="button" class="btn-ghost preset-btn" data-op="sub" data-a="steam" data-b="fire">steam - fire</button>
+        <button type="button" class="btn-ghost preset-btn" data-op="sub" data-a="sunflower" data-b="sun">sunflower - sun</button>
+      </div>
+
+      <div class="result-banner">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <div id="sprite-box" class="sprite-box">
+            <img id="sprite-img" src="/assets/vortex.webp" alt="icon" />
+          </div>
+          <div>
+            <div class="target-label">merged concept</div>
+            <div id="result-word" class="result-word">---</div>
+            <div id="result-why" class="feedback-line" style="margin-top:2px;color:var(--cyan);"></div>
+            <div id="result-meta" class="feedback-line" style="margin-top:2px;"></div>
+          </div>
+        </div>
+        <span id="cache-badge" class="badge">idle</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div class="target-label">speed benchmark log (local/bench-log.jsonl)</div>
+        <div style="display:flex;gap:8px;">
+          <button id="clear-all-btn" type="button" class="btn-ghost">clear all</button>
+          <button id="refresh-log-btn" type="button" class="btn-ghost">refresh</button>
+        </div>
+      </div>
+      <div class="log-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>type</th>
+              <th>model</th>
+              <th>input</th>
+              <th>output</th>
+              <th>ms</th>
+              <th>speed</th>
+              <th>cache</th>
+            </tr>
+          </thead>
+          <tbody id="log-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="/local-test.js"></script>
+</body>
+</html>
