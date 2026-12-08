@@ -136,4 +136,9 @@ Run [scripts/warm-local.mjs](file:///c:/Users/fisheater/Projects/wormge/scripts/
 ```bash
 node /home/fisheater/wormge/scripts/warm-local.mjs fire water star music
 ```
-Or add a `systemd` timer (`/etc/systemd/system/wormge-warm.timer` + `wormge-warm.service`) at `00:01` daily to warm layers 1–2 of that day's 4 starter words automatically.
+---
+
+## 5. Using `timehuge` as a Remote GPU Backend While Developing on Windows
+1. On `timehuge`, set `"bind_host": "0.0.0.0"` (or its Tailscale IP `100.124.190.15`) in `local/config.json` and restart `wormge`.
+2. On your Windows laptop, set `"llama_host": "100.124.190.15"` and `"icon_host": "100.124.190.15"` in `local/config.json` and run `node server.js`.
+   - Your Windows `server.js` will automatically skip spawning local GPU workers and route all merge/icon requests to `timehuge` over Tailscale.

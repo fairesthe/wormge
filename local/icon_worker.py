@@ -362,4 +362,4 @@ def make_icon(req: IconReq):
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=int(cfg.get("icon_port", 8081)), log_level="warning")
+    uvicorn.run(app, host=str(cfg.get("bind_host", "127.0.0.1")), port=int(cfg.get("icon_port", 8081)), log_level="warning")

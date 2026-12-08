@@ -1,6 +1,9 @@
 {
   "llama_server_bin": "llama-server",
+  "bind_host": "127.0.0.1",
+  "llama_host": "127.0.0.1",
   "llama_port": 8080,
+  "icon_host": "127.0.0.1",
   "icon_port": 8081,
   "active_model": "gemma-4-e2b",
   "gpu_layers": 99,

@@ -161,10 +161,16 @@ async function ping_json(url) {
   }
 }
 
+function is_local_host(host) {
+  return !host || host === '127.0.0.1' || host === 'localhost'
+}
+
 export async function get_status() {
   const cfg = await load_config()
-  const llama_health = await ping_json(`http://127.0.0.1:${cfg.llama_port}/health`)
-  const icon_health = await ping_json(`http://127.0.0.1:${cfg.icon_port}/health`)
+  const llama_host = cfg.llama_host || '127.0.0.1'
+  const icon_host = cfg.icon_host || '127.0.0.1'
+  const llama_health = await ping_json(`http://${llama_host}:${cfg.llama_port}/health`)
+  const icon_health = await ping_json(`http://${icon_host}:${cfg.icon_port}/health`)
 
   return {
     config: cfg,
@@ -231,69 +237,79 @@ export async function start_workers(overrides = {}) {
   if (overrides.icon_provider) cfg.icon_provider = overrides.icon_provider
   await save_config(cfg)
 
-  const model_entry = cfg.models.find((m) => m.id === cfg.active_model)
-  if (!model_entry) throw new Error(`unknown model ${cfg.active_model}`)
-  const gguf_path = path.join(__dirname, 'models', 'llm', model_entry.file)
-  if (!fs_sync.existsSync(gguf_path)) {
-    throw new Error(`${model_entry.id} is not downloaded yet`)
-  }
+  const llama_host = cfg.llama_host || '127.0.0.1'
+  const icon_host = cfg.icon_host || '127.0.0.1'
+  let llama_ok = true
 
-  // restart llama-server with selected model and slot settings
-  if (llama_proc) {
-    llama_proc.kill()
-    llama_proc = null
-    await new Promise((r) => setTimeout(r, 300))
-  }
+  if (is_local_host(llama_host)) {
+    const model_entry = cfg.models.find((m) => m.id === cfg.active_model)
+    if (!model_entry) throw new Error(`unknown model ${cfg.active_model}`)
+    const gguf_path = path.join(__dirname, 'models', 'llm', model_entry.file)
+    if (!fs_sync.existsSync(gguf_path)) {
+      throw new Error(`${model_entry.id} is not downloaded yet`)
+    }
 
-  const bin_path = path.isAbsolute(cfg.llama_server_bin)
-    ? cfg.llama_server_bin
-    : path.join(root_dir, cfg.llama_server_bin)
-  const fallback_bin = process.platform === 'win32' ? 'llama-server.exe' : 'llama-server'
-  const llama_bin = fs_sync.existsSync(bin_path) ? bin_path : fallback_bin
-
-  const args = [
-    '-m', gguf_path,
-    '--host', '127.0.0.1',
-    '--port', String(cfg.llama_port),
-    '-ngl', String(cfg.gpu_layers),
-    '-np', String(cfg.n_parallel),
-    '-c', String(cfg.ctx_size),
-    '--reasoning-budget', '0'
-  ]
-
-  llama_proc = spawn(llama_bin, args, { cwd: root_dir, stdio: ['ignore', 'pipe', 'pipe'] })
-  llama_proc.stderr.on('data', (b) => {
-    const s = b.toString().trim()
-    if (s) console.log(`[llama] ${s.split(/\r?\n/).slice(-1)[0]}`)
-  })
-  llama_proc.on('close', () => {
-    llama_proc = null
-  })
-
-  // start or restart icon_worker if provider changed or not running
-  const icon_h = await ping_json(`http://127.0.0.1:${cfg.icon_port}/health`)
-  if (!icon_h.ok || overrides.icon_provider) {
-    if (icon_proc) {
-      icon_proc.kill()
-      icon_proc = null
-      await new Promise((r) => setTimeout(r, 250))
-    } else if (icon_h.ok) {
-      await fetch(`http://127.0.0.1:${cfg.icon_port}/shutdown`, { method: 'POST' }).catch(() => {})
+    // restart llama-server with selected model and slot settings
+    if (llama_proc) {
+      llama_proc.kill()
+      llama_proc = null
       await new Promise((r) => setTimeout(r, 300))
     }
-    icon_proc = spawn('python', [path.join(__dirname, 'icon_worker.py')], {
-      cwd: root_dir,
-      stdio: ['ignore', 'pipe', 'pipe']
+
+    const bin_path = path.isAbsolute(cfg.llama_server_bin)
+      ? cfg.llama_server_bin
+      : path.join(root_dir, cfg.llama_server_bin)
+    const fallback_bin = process.platform === 'win32' ? 'llama-server.exe' : 'llama-server'
+    const llama_bin = fs_sync.existsSync(bin_path) ? bin_path : fallback_bin
+
+    const args = [
+      '-m', gguf_path,
+      '--host', String(cfg.bind_host || '127.0.0.1'),
+      '--port', String(cfg.llama_port),
+      '-ngl', String(cfg.gpu_layers),
+      '-np', String(cfg.n_parallel),
+      '-c', String(cfg.ctx_size),
+      '--reasoning-budget', '0'
+    ]
+
+    llama_proc = spawn(llama_bin, args, { cwd: root_dir, stdio: ['ignore', 'pipe', 'pipe'] })
+    llama_proc.stderr.on('data', (b) => {
+      const s = b.toString().trim()
+      if (s) console.log(`[llama] ${s.split(/\r?\n/).slice(-1)[0]}`)
     })
-    icon_proc.stdout.on('data', (b) => console.log(`[icon_worker] ${b.toString().trim()}`))
-    icon_proc.stderr.on('data', (b) => console.log(`[icon_worker] ${b.toString().trim()}`))
-    icon_proc.on('close', () => {
-      icon_proc = null
+    llama_proc.on('close', () => {
+      llama_proc = null
     })
+    llama_ok = await wait_until_ready(`http://${llama_host}:${cfg.llama_port}/health`, 30000)
+  } else {
+    llama_ok = (await ping_json(`http://${llama_host}:${cfg.llama_port}/health`)).ok
   }
 
-  const llama_ok = await wait_until_ready(`http://127.0.0.1:${cfg.llama_port}/health`, 30000)
-  await wait_until_ready(`http://127.0.0.1:${cfg.icon_port}/health`, 15000)
+  // start or restart local icon_worker only when icon_host is local
+  if (is_local_host(icon_host)) {
+    const icon_h = await ping_json(`http://${icon_host}:${cfg.icon_port}/health`)
+    if (!icon_h.ok || overrides.icon_provider) {
+      if (icon_proc) {
+        icon_proc.kill()
+        icon_proc = null
+        await new Promise((r) => setTimeout(r, 250))
+      } else if (icon_h.ok) {
+        await fetch(`http://${icon_host}:${cfg.icon_port}/shutdown`, { method: 'POST' }).catch(() => {})
+        await new Promise((r) => setTimeout(r, 300))
+      }
+      icon_proc = spawn('python', [path.join(__dirname, 'icon_worker.py')], {
+        cwd: root_dir,
+        stdio: ['ignore', 'pipe', 'pipe']
+      })
+      icon_proc.stdout.on('data', (b) => console.log(`[icon_worker] ${b.toString().trim()}`))
+      icon_proc.stderr.on('data', (b) => console.log(`[icon_worker] ${b.toString().trim()}`))
+      icon_proc.on('close', () => {
+        icon_proc = null
+      })
+    }
+    await wait_until_ready(`http://${icon_host}:${cfg.icon_port}/health`, 15000)
+  }
+
   return { ok: llama_ok, config: cfg }
 }
 
@@ -323,8 +339,12 @@ export async function run_local_word(a, b, op = 'add', skip_cache = false) {
   }
 
   const job = word_queue.run(async () => {
-    const h = await ping_json(`http://127.0.0.1:${cfg.llama_port}/health`)
+    const llama_host = cfg.llama_host || '127.0.0.1'
+    const h = await ping_json(`http://${llama_host}:${cfg.llama_port}/health`)
     if (!h.ok) {
+      if (!is_local_host(llama_host)) {
+        throw new Error(`remote llama-server at ${llama_host}:${cfg.llama_port} is unreachable`)
+      }
       if (!is_downloaded(cfg, cfg.active_model)) {
         throw new Error(`${cfg.active_model} is not downloaded — click download model first`)
       }
@@ -351,7 +371,7 @@ Examples:
 Now solve:
 "${a}" + "${b}" ->`
 
-      const res = await fetch(`http://127.0.0.1:${cfg.llama_port}/v1/chat/completions`, {
+      const res = await fetch(`http://${llama_host}:${cfg.llama_port}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(15000),
@@ -431,7 +451,8 @@ export async function run_local_icon(word, size = 16, fast = false, skip_cache =
   }
 
   const job = icon_queue.run(async () => {
-    const res = await fetch(`http://127.0.0.1:${cfg.icon_port}/icon`, {
+    const icon_host = cfg.icon_host || '127.0.0.1'
+    const res = await fetch(`http://${icon_host}:${cfg.icon_port}/icon`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(20000),
