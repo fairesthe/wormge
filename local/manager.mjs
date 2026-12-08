@@ -276,7 +276,15 @@ export async function start_workers(overrides = {}) {
       '--reasoning-budget', '0'
     ]
 
-    llama_proc = spawn(llama_bin, args, { cwd: root_dir, stdio: ['ignore', 'pipe', 'pipe'] })
+    const llama_env = { ...process.env }
+    if (process.platform !== 'win32') {
+      const lib_dir = path.dirname(llama_bin)
+      llama_env.LD_LIBRARY_PATH = llama_env.LD_LIBRARY_PATH
+        ? `${lib_dir}:${llama_env.LD_LIBRARY_PATH}`
+        : lib_dir
+    }
+
+    llama_proc = spawn(llama_bin, args, { cwd: root_dir, env: llama_env, stdio: ['ignore', 'pipe', 'pipe'] })
     llama_proc.stderr.on('data', (b) => {
       const s = b.toString().trim()
       if (s) console.log(`[llama] ${s.split(/\r?\n/).slice(-1)[0]}`)
