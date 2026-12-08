@@ -1,0 +1,45 @@
+{
+  "llama_server_bin": "local/bin/llama-server.exe",
+  "bind_host": "127.0.0.1",
+  "llama_host": "127.0.0.1",
+  "llama_port": 8080,
+  "icon_host": "127.0.0.1",
+  "icon_port": 8081,
+  "active_model": "qwen3-1.7b",
+  "gpu_layers": 99,
+  "n_parallel": 4,
+  "ctx_size": 2048,
+  "icon_provider": "cuda",
+  "icon_threads": 4,
+  "icon_size": 16,
+  "models": [
+    {
+      "id": "qwen3-1.7b",
+      "label": "Qwen3 1.7B (Q4_K_M, ~1.2 GB)",
+      "repo": "unsloth/Qwen3-1.7B-GGUF",
+      "file": "Qwen3-1.7B-Q4_K_M.gguf",
+      "vram_gb": 1.2
+    },
+    {
+      "id": "gemma-4-e2b",
+      "label": "Gemma 4 E2B (Q4_K_M, ~1.6 GB)",
+      "repo": "unsloth/gemma-4-E2B-it-GGUF",
+      "file": "gemma-4-E2B-it-Q4_K_M.gguf",
+      "vram_gb": 1.6
+    },
+    {
+      "id": "qwen3-4b",
+      "label": "Qwen3 4B (Q4_K_M, ~2.5 GB)",
+      "repo": "unsloth/Qwen3-4B-GGUF",
+      "file": "Qwen3-4B-Q4_K_M.gguf",
+      "vram_gb": 2.5
+    },
+    {
+      "id": "gemma-4-e4b",
+      "label": "Gemma 4 E4B (Q4_K_M, ~2.8 GB)",
+      "repo": "unsloth/gemma-4-E4B-it-GGUF",
+      "file": "gemma-4-E4B-it-Q4_K_M.gguf",
+      "vram_gb": 2.8
+    }
+  ]
+}

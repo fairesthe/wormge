@@ -4,7 +4,11 @@ from pathlib import Path
 from huggingface_hub import hf_hub_download
 
 local_dir = Path(__file__).resolve().parent
-cfg = json.loads((local_dir / "config.json").read_text(encoding="utf-8"))
+cfg_path = local_dir / "config.json"
+sample_cfg_path = local_dir.parent / "resources" / "config.sample.json"
+if not cfg_path.exists() and sample_cfg_path.exists():
+    cfg_path.write_text(sample_cfg_path.read_text(encoding="utf-8"), encoding="utf-8")
+cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
 models_dir = local_dir / "models"
 ps_dir = models_dir / "pixelsprite"
 enc_dir = models_dir / "minilm"

@@ -6,3 +6,4 @@ local/cache/
 local/venv/
 local/__pycache__/
 local/bench-log.jsonl
+local/config.json

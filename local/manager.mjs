@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root_dir = path.resolve(__dirname, '..')
 const cfg_path = path.join(__dirname, 'config.json')
+const sample_cfg_path = path.join(root_dir, 'resources', 'config.sample.json')
 const cache_path = path.join(__dirname, 'cache', 'local-cache.json')
 const bench_log_path = path.join(__dirname, 'bench-log.jsonl')
 
@@ -76,6 +77,9 @@ export async function stop_workers() {
 
 export async function load_config() {
   if (cached_cfg) return cached_cfg
+  if (!fs_sync.existsSync(cfg_path)) {
+    await fs.copyFile(sample_cfg_path, cfg_path)
+  }
   const cfg = JSON.parse(await fs.readFile(cfg_path, 'utf8'))
   cached_cfg = cfg
   cached_np = Number(cfg.n_parallel || 4)

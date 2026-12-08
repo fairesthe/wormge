@@ -29,4 +29,4 @@ A daily word-merging and pixel-icon game powered by local LLM inference (`llama.
 - **`scripts/make_vortex.py`**: Generates the 16x16 animated loading orb (`public/assets/vortex.webp`).
 
 ## Deployment (Arch Linux + Caddy)
-See [transfer.md](transfer.md) for setting up Arch Linux, NVIDIA/CUDA/cuDNN, building `llama-server`, `systemd`, Caddy HTTPS, and 4 GB GTX 1650 Mobile tuning (`local/config.arch-1650.example.json`).
+See [transfer.md](transfer.md) for setting up Arch Linux, NVIDIA/CUDA/cuDNN, building `llama-server`, `systemd`, Caddy HTTPS, and 4 GB GTX 1650 Mobile tuning (`resources/config.arch-1650.sample.json`). *(Starting the server auto-generates `local/config.json` from `resources/config.sample.json` if missing.)*

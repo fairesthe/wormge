@@ -6,14 +6,14 @@ This guide moves the Wormge Node server, `llama.cpp` word-merge worker, and `pix
 
 ## 1. What to Copy vs. Re-Download
 Copy the project folder (e.g., via `scp` / `rsync` / `git`):
-- **Copy**: `server.js`, `package.json`, `public/`, `scripts/`, `data/word-list.txt`, `local/manager.mjs`, `local/icon_worker.py`, `local/pixelsprite_torch.py`, `local/download_models.py`, `local/config.arch-1650.example.json` (and `.env` if using Gemini Search grounding for daily puzzles).
-- **Skip** (Windows-only or huge): `node_modules/`, `local/bin/`, `local/models/`.
+- **Copy**: `server.js`, `package.json`, `public/`, `scripts/`, `resources/`, `local/manager.mjs`, `local/icon_worker.py`, `local/pixelsprite_torch.py`, `local/download_models.py` (and `.env` if needed).
+- **Skip** (Windows-only, gitignored, or huge): `node_modules/`, `local/bin/`, `local/models/`, `local/config.json`.
 
 On the Arch laptop (`timehuge`), clone your repo:
 ```bash
 git clone <your-repo-url> ~/wormge
 cd ~/wormge
-cp local/config.arch-1650.example.json local/config.json
+cp resources/config.arch-1650.sample.json local/config.json
 ```
 
 ---

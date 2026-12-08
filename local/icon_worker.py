@@ -35,7 +35,11 @@ except Exception:
     TorchSpriteRunner = None
 
 local_dir = Path(__file__).resolve().parent
-cfg = json.loads((local_dir / "config.json").read_text(encoding="utf-8"))
+cfg_path = local_dir / "config.json"
+sample_cfg_path = local_dir.parent / "resources" / "config.sample.json"
+if not cfg_path.exists() and sample_cfg_path.exists():
+    cfg_path.write_text(sample_cfg_path.read_text(encoding="utf-8"), encoding="utf-8")
+cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
 ps_dir = local_dir / "models" / "pixelsprite"
 enc_dir = local_dir / "models" / "minilm"
 
