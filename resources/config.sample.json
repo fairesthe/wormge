@@ -12,6 +12,9 @@
   "icon_provider": "cuda",
   "icon_threads": 4,
   "icon_size": 16,
+  "word_temperature": 0.88,
+  "word_top_p": 0.92,
+  "word_samples": 3,
   "models": [
     {
       "id": "qwen3-1.7b",
