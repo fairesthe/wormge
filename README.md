@@ -1,5 +1,7 @@
 # Wormge
 
+## by fairesthe
+
 A daily word-merging and pixel-icon game powered by local LLM inference (`llama.cpp`) and `pixelsprite-canvas-v2` (PyTorch `fp16` + CUDA Graphs), served by a zero-dependency Node.js server.
 
 ## Quick Start
